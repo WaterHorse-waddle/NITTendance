@@ -24,7 +24,7 @@ export default function MarkAttendancePage() {
   const { roll_no } = getUser()
 
   useEffect(() => {
-    fetch(`http://localhost:8000/attendance/today/${roll_no}`)
+    fetch(`https://nittendance.railway.app/attendance/today/${roll_no}`)
       .then((res) => res.json())
       .then((data) => {
         setTodayData(data)
@@ -41,7 +41,7 @@ export default function MarkAttendancePage() {
     setSaving(period_no)
     setStatuses((prev) => ({ ...prev, [period_no]: status }))
 
-    await fetch("http://localhost:8000/attendance/mark", {
+    await fetch("https://nittendance.railway.app/attendance/mark", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

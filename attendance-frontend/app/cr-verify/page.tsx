@@ -15,7 +15,7 @@ export default function CRVerifyPage() {
     setLoading(true)
     setError("")
 
-    const res = await fetch("http://localhost:8000/auth/verify-cr", {
+    const res = await fetch("https://nittendance.railway.app/auth/verify-cr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ roll_no, passkey })

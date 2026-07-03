@@ -40,11 +40,11 @@ function StudentDashboard() {
 
   useEffect(() => {
     if (user.roll_no) {
-      fetch(`http://localhost:8000/attendance/summary/${user.roll_no}`)
+      fetch(`https://nittendance.railway.app/attendance/summary/${user.roll_no}`)
         .then((res) => res.json())
         .then((data) => setSummary(data))
 
-      fetch(`http://localhost:8000/attendance/announcements/${user.roll_no}`)
+      fetch(`https://nittendance.railway.app/attendance/announcements/${user.roll_no}`)
         .then((res) => res.json())
         .then((data) => setAnnouncements(data.announcements || []))
     }

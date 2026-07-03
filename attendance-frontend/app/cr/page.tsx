@@ -34,7 +34,7 @@ function CRDashboard() {
   }, [])
 
   useEffect(() => {
-    fetch(`http://localhost:8000/cr/section/${section}`)
+    fetch(`https://nittendance.railway.app/cr/section/${section}`)
       .then((res) => res.json())
       .then((data) => {
         setStudents(data.students || [])

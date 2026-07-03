@@ -21,7 +21,7 @@ export default function AbsenteesPage() {
   const { roll_no } = getUser()
 
   useEffect(() => {
-    fetch(`http://localhost:8000/cr/section/${section}`)
+    fetch(`https://nittendance.railway.app/cr/section/${section}`)
       .then((res) => res.json())
       .then((data) => {
         setStudents(data.students || [])
@@ -48,7 +48,7 @@ export default function AbsenteesPage() {
       announcement: announcement || `Attendance marked for ${date} Period ${period}`
     }
 
-    const res = await fetch("http://localhost:8000/cr/absentees", {
+    const res = await fetch("https://nittendance.railway.app/cr/absentees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
