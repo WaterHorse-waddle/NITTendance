@@ -7,7 +7,7 @@ app = FastAPI(title="NITTendance API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://nittendance.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -21,7 +21,10 @@ app.include_router(calendar.router)
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "message": "Attendance API is running"}
+    return {
+        "status": "ok",
+        "version": "339d55a"
+    }
 
 @app.get("/test-db")
 def test_db():
@@ -30,3 +33,4 @@ def test_db():
         return {"status": "connected", "data": result.data}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+    
