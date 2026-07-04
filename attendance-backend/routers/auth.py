@@ -87,17 +87,17 @@ async def callback(code: str, state: str = "student"):
         if actual_role == "cr":
             # Already a verified CR — go straight to CR dashboard
             return RedirectResponse(
-                f"http://nittendance.vercel.app/cr?roll={roll_no}&name={name}&batch={batch}"
+                f"https://nittendance.vercel.app/cr?roll={roll_no}&name={name}&batch={batch}"
             )
         else:
             # Not yet verified — go to passkey page
             return RedirectResponse(
-                f"http://nittendance.vercel.app/cr-verify?roll={roll_no}&name={name}&batch={batch}"
+                f"https://nittendance.vercel.app/cr-verify?roll={roll_no}&name={name}&batch={batch}"
             )
     else:
         # Student flow — always go to student dashboard
         return RedirectResponse(
-            f"http://nittendance.vercel.app/student?roll={roll_no}&name={name}&batch={batch}"
+            f"https://nittendance.vercel.app/student?roll={roll_no}&name={name}&batch={batch}"
         )
 @router.post("/verify-cr")
 def verify_cr(payload: PasskeyRequest):
