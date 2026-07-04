@@ -14,7 +14,7 @@ export default function ClassListPage() {
     const formData = new FormData()
     formData.append("file", file)
 
-    const res = await fetch("https://nittendance.railway.app/cr/upload-classlist", {
+    const res = await fetch("https://nittendance.up.railway.app/cr/upload-classlist", {
       method: "POST",
       body: formData
     })

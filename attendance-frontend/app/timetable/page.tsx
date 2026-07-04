@@ -23,7 +23,7 @@ export default function TimetablePage() {
     const formData = new FormData()
     formData.append("file", file)
     try {
-      const res = await fetch("https://nittendance.railway.app/timetable/upload", {
+      const res = await fetch("https://nittendance.up.railway.app/timetable/upload", {
         method: "POST",
         body: formData,
       })
@@ -44,7 +44,7 @@ export default function TimetablePage() {
 
   const handleSave = async () => {
     const { roll_no } = getUser()
-    const res = await fetch("https://nittendance.railway.app/timetable/save", {
+    const res = await fetch("https://nittendance.up.railway.app/timetable/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: roll_no, slots }),

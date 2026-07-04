@@ -14,7 +14,7 @@ export default function CalendarUploadPage() {
     const formData = new FormData()
     formData.append("file", file)
 
-    const res = await fetch("https://nittendance.railway.app/calendar/upload", {
+    const res = await fetch("https://nittendance.up.railway.app/calendar/upload", {
       method: "POST",
       body: formData
     })

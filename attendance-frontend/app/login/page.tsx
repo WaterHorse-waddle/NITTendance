@@ -7,7 +7,7 @@ export default function LoginPage() {
 
   const handleDAuth = () => {
     if (role) {
-      window.location.href = `https://nittendance.railway.app/auth/login?role=${role}`
+      window.location.href = `https://nittendance.up.railway.app/auth/login?role=${role}`
     }
   }
 
