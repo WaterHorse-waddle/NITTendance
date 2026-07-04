@@ -87,7 +87,7 @@ async def callback(code: str, state: str = "student"):
         if actual_role == "cr":
             # Already a verified CR — go straight to CR dashboard
             return RedirectResponse(
-                f"http://localhost:3000/cr?roll={roll_no}&name={name}&batch={batch}"
+                f"http://nittendance.vercel.app/cr?roll={roll_no}&name={name}&batch={batch}"
             )
         else:
             # Not yet verified — go to passkey page
