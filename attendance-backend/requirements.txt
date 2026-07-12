@@ -10,3 +10,6 @@ supabase
 pydantic
 python-dotenv
 httpx
+pytesseract
+pdf2image
+Pillow
