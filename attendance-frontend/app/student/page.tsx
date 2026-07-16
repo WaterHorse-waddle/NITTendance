@@ -3,6 +3,7 @@
 import { useSearchParams, useRouter } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 import { saveUser, getUser } from "@/lib/auth"
+
 interface Subject {
   subject: string
   held: number
@@ -19,12 +20,50 @@ interface Summary {
   subjects: Subject[]
 }
 
+interface TimetableSlot {
+  day_of_week: string
+  period_no: number
+  subject: string
+  start_time: string
+  end_time: string
+}
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8]
+
+function getTimeSlot(period: number): { start: string; end: string } {
+  const baseTime = 8 * 60 + 30 // 8:30 in minutes
+  const classDuration = 50
+  const breakDuration = 20
+  const lunchDuration = 60
+
+  let start = baseTime
+  if (period <= 2) {
+    start = baseTime + (period - 1) * classDuration
+  } else if (period <= 5) {
+    start = baseTime + 2 * classDuration + breakDuration + (period - 3) * classDuration
+  } else {
+    start = baseTime + 2 * classDuration + breakDuration + 3 * classDuration + lunchDuration + (period - 6) * classDuration
+  }
+
+  const end = start + classDuration
+
+  const formatTime = (mins: number) => {
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    return `${h}:${m.toString().padStart(2, "0")}`
+  }
+
+  return { start: formatTime(start), end: formatTime(end) }
+}
+
 function StudentDashboard() {
   const params = useSearchParams()
   const router = useRouter()
   const [summary, setSummary] = useState<Summary | null>(null)
-  const [user, setUser] = useState({ roll_no: "", name: "", batch: "" })
+  const [user, setUser] = useState({ roll_no: "", name: "", batch: "", section: "" })
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [timetable, setTimetable] = useState<Record<string, TimetableSlot[]>>({})
 
 
   useEffect(() => {
@@ -49,6 +88,23 @@ function StudentDashboard() {
         .then((data) => setAnnouncements(data.announcements || []))
     }
   }, [user.roll_no])
+
+  useEffect(() => {
+    // Load timetable for student's section
+    if (user.section) {
+      fetch(`https://nittendance.up.railway.app/timetable/section/${user.section}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.slots && data.slots.length > 0) {
+            const grouped = DAYS.reduce((acc, day) => {
+              acc[day] = data.slots.filter((s: TimetableSlot) => s.day_of_week === day)
+              return acc
+            }, {} as Record<string, TimetableSlot[]>)
+            setTimetable(grouped)
+          }
+        })
+    }
+  }, [user.section])
 
   const statCards = [
     { label: "Overall %", value: summary ? `${summary.overall_percent}%` : "–", color: summary && summary.overall_percent < 75 ? "#A63D2F" : "#1C1C1C" },
@@ -116,6 +172,44 @@ background: "#B45A4D",            color: "white",
             </div>
           ))}
         </div>
+
+        {/* Timetable */}
+        {Object.keys(timetable).length > 0 && (
+          <div style={{ background: "#FFFDF8", border: "1px solid #E7D8C4", boxShadow: "0 8px 20px rgba(31,41,55,0.06)", borderRadius: "16px", padding: "24px", marginBottom: "32px" }}>
+            <p style={{ fontSize: "15px", fontWeight: "600", color: "#1C1C1C", marginBottom: "16px" }}>
+              Weekly Timetable - Section {user.section}
+            </p>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                <thead>
+                  <tr>
+                    <th style={{ padding: "8px", textAlign: "left", borderBottom: "2px solid #D4CBBA" }}>Period</th>
+                    {DAYS.map(d => (
+                      <th key={d} style={{ padding: "8px", textAlign: "center", borderBottom: "2px solid #D4CBBA" }}>{d.slice(0, 3)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {PERIODS.map(p => (
+                    <tr key={p}>
+                      <td style={{ padding: "8px", fontWeight: "600", borderBottom: "1px solid #E7D8C4" }}>
+                        P{p} {getTimeSlot(p).start}-{getTimeSlot(p).end}
+                      </td>
+                      {DAYS.map(d => {
+                        const slot = (timetable[d] || []).find(s => s.period_no === p)
+                        return (
+                          <td key={d} style={{ padding: "8px", textAlign: "center", borderBottom: "1px solid #E7D8C4", background: slot ? "#F0F8F6" : "#F5F0E8" }}>
+                            {slot?.subject || "-"}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* Subject table with side images */}
         {summary && summary.subjects.length > 0 && (
@@ -195,21 +289,10 @@ background: "#B45A4D",            color: "white",
         )}
         {/* Quick links */}
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <a href="/timetable" style={{
+          <a href="/attendance/mark" style={{
             padding: "12px 24px",
             background: "#2C2C2C",
             color: "white",
-            borderRadius: "10px",
-            textDecoration: "none",
-            fontWeight: "600",
-            fontSize: "14px"
-          }}>
-          Upload Timetable
-          </a>
-          <a href="/attendance/mark" style={{
-            padding: "12px 24px",
-            background: "#B5A088",
-            color: "#1C1C1C",
             borderRadius: "10px",
             textDecoration: "none",
             fontWeight: "600",

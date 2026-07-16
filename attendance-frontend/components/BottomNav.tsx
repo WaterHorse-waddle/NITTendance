@@ -19,7 +19,6 @@ export default function BottomNav() {
   const studentTabs = [
     { label: "Dashboard", href: "/student", icon: LayoutDashboard },
     { label: "Attendance", href: "/attendance/mark", icon: ClipboardCheck },
-    { label: "Timetable", href: "/timetable", icon: CalendarDays },
   ]
 
   const crTabs = [
