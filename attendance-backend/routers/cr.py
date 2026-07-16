@@ -3,6 +3,7 @@ from database import supabase
 from pydantic import BaseModel
 from typing import List
 from datetime import date
+from models import SectionTimetableSlot
 import csv
 import io
 
@@ -127,3 +128,54 @@ async def upload_classlist(file: UploadFile = File(...)):
             updated += 1
 
     return {"status": "done", "updated": updated}
+
+class SaveSectionTimetableRequest(BaseModel):
+    section: str
+    slots: List[SectionTimetableSlot]
+
+@router.post("/timetable/save")
+def save_section_timetable(payload: SaveSectionTimetableRequest):
+    # Delete old timetable for this section
+    supabase.table("section_timetable").delete().eq("section", payload.section).execute()
+
+    # Insert new slots
+    rows = [
+        {
+            "section": payload.section,
+            "day_of_week": slot.day_of_week,
+            "period_no": slot.period_no,
+            "subject": slot.subject,
+            "start_time": slot.start_time,
+            "end_time": slot.end_time
+        }
+        for slot in payload.slots
+    ]
+    
+    if rows:
+        supabase.table("section_timetable").insert(rows).execute()
+    
+    return {"status": "saved", "count": len(rows)}
+
+@router.get("/timetable/section/{section}")
+def get_section_timetable(section: str):
+    slots = supabase.table("section_timetable")\
+        .select("*")\
+        .eq("section", section)\
+        .order("period_no", desc=False)\
+        .execute()
+
+    if not slots.data:
+        return {"slots": []}
+
+    result = [
+        {
+            "day_of_week": s["day_of_week"],
+            "period_no": s["period_no"],
+            "subject": s["subject"],
+            "start_time": s["start_time"],
+            "end_time": s["end_time"]
+        }
+        for s in slots.data
+    ]
+
+    return {"slots": result}
