@@ -1,9 +1,9 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File
 from database import supabase
 import csv
 import io
 import os
-import shutil
+from services.authz import ensure_role, get_current_user
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
@@ -11,7 +11,8 @@ UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @router.post("/upload")
-async def upload_calendar(file: UploadFile = File(...)):
+async def upload_calendar(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"admin"})
     content = await file.read()
     decoded = content.decode("utf-8")
     reader = csv.DictReader(io.StringIO(decoded))
@@ -42,13 +43,13 @@ async def upload_calendar(file: UploadFile = File(...)):
     return {"status": "done", "processed": processed}
 
 @router.get("/")
-def get_calendar():
+def get_calendar(current_user: dict = Depends(get_current_user)):
     result = supabase.table("academic_calendar")\
         .select("*").order("date").execute()
     return {"calendar": result.data}
 
 @router.get("/working-days")
-def get_working_days():
+def get_working_days(current_user: dict = Depends(get_current_user)):
     from datetime import date
     today = date.today().isoformat()
     result = supabase.table("academic_calendar")\
