@@ -1,7 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from database import supabase
 from pydantic import BaseModel
 from typing import List
+from services.authz import ensure_section_access, get_current_user
 
 router = APIRouter(prefix="/timetable", tags=["timetable"])
 
@@ -13,8 +14,9 @@ class TimetableSlot(BaseModel):
     end_time: str
 
 @router.get("/section/{section}")
-def get_section_timetable(section: str):
+def get_section_timetable(section: str, current_user: dict = Depends(get_current_user)):
     """Get the timetable for a section (set by CR)"""
+    ensure_section_access(current_user, section)
     slots = supabase.table("section_timetable")\
         .select("*")\
         .eq("section", section)\

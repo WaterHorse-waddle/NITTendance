@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
 from database import supabase
 from pydantic import BaseModel
 from datetime import date, datetime
+from services.authz import get_current_user, resolve_accessible_user
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
 
@@ -13,13 +14,9 @@ class MarkAttendanceRequest(BaseModel):
     status: str  # "present" or "absent"
 
 @router.get("/today/{roll_no}")
-def get_today_periods(roll_no: str):
-    # Get user
-    user = supabase.table("users").select("*").eq("roll_no", roll_no).execute()
-    if not user.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    user_id = user.data[0]["id"]
+def get_today_periods(roll_no: str, current_user: dict = Depends(get_current_user)):
+    user = resolve_accessible_user(roll_no, current_user, allow_section_scope=True)
+    user_id = user["id"]
     
     # Get today's day name
     today = datetime.now().strftime("%A")  # "Monday", "Tuesday" etc
@@ -53,12 +50,9 @@ def get_today_periods(roll_no: str):
     return {"day": today, "date": today_date, "periods": result}
 
 @router.post("/mark")
-def mark_attendance(payload: MarkAttendanceRequest):
-    user = supabase.table("users").select("id").eq("roll_no", payload.user_id).execute()
-    if not user.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    user_id = user.data[0]["id"]
+def mark_attendance(payload: MarkAttendanceRequest, current_user: dict = Depends(get_current_user)):
+    user = resolve_accessible_user(payload.user_id, current_user, allow_section_scope=True)
+    user_id = user["id"]
 
     # Check if already marked
     existing = supabase.table("attendance_records")\
@@ -87,12 +81,9 @@ def mark_attendance(payload: MarkAttendanceRequest):
     return {"status": "marked", "period_no": payload.period_no, "status_set": payload.status}
 
 @router.get("/summary/{roll_no}")
-def get_summary(roll_no: str):
-    user = supabase.table("users").select("*").eq("roll_no", roll_no).execute()
-    if not user.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    user_id = user.data[0]["id"]
+def get_summary(roll_no: str, current_user: dict = Depends(get_current_user)):
+    user = resolve_accessible_user(roll_no, current_user, allow_section_scope=True)
+    user_id = user["id"]
 
     # Get all attendance records
     records = supabase.table("attendance_records")\
@@ -165,12 +156,9 @@ def get_summary(roll_no: str):
         "subjects": subjects
     }
 @router.get("/announcements/{roll_no}")
-def get_announcements(roll_no: str):
-    user = supabase.table("users").select("*").eq("roll_no", roll_no).execute()
-    if not user.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    section = user.data[0]["section"]
+def get_announcements(roll_no: str, current_user: dict = Depends(get_current_user)):
+    user = resolve_accessible_user(roll_no, current_user, allow_section_scope=True)
+    section = user["section"]
     
     announcements = supabase.table("announcements")\
         .select("*")\

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from database import supabase
 from pydantic import BaseModel
 from typing import List
 from datetime import date
 from models import SectionTimetableSlot
+from services.authz import ensure_role, ensure_section_access, get_current_user, resolve_accessible_user
 import csv
 import io
 
@@ -22,7 +23,9 @@ class MarkAbsenteesRequest(BaseModel):
     announcement: str
 
 @router.get("/section/{section}")
-def get_section_students(section: str):
+def get_section_students(section: str, current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"cr", "faculty", "admin"})
+    ensure_section_access(current_user, section)
     users = supabase.table("users")\
         .select("*")\
         .eq("section", section)\
@@ -63,21 +66,18 @@ def get_section_students(section: str):
     return {"students": result}
 
 @router.post("/absentees")
-def mark_absentees(payload: MarkAbsenteesRequest):
-    # Get CR user
-    cr = supabase.table("users").select("id").eq("roll_no", payload.cr_roll_no).execute()
-    if not cr.data:
-        raise HTTPException(status_code=404, detail="CR not found")
+def mark_absentees(payload: MarkAbsenteesRequest, current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"cr", "faculty", "admin"})
+    ensure_section_access(current_user, payload.section)
+    if payload.cr_roll_no != current_user.get("roll_no"):
+        raise HTTPException(status_code=403, detail="Forbidden")
 
-    cr_id = cr.data[0]["id"]
+    cr_id = current_user["id"]
 
     # Mark each absentee
     for absentee in payload.absentees:
-        user = supabase.table("users").select("id").eq("roll_no", absentee.roll_no).execute()
-        if not user.data:
-            continue
-
-        user_id = user.data[0]["id"]
+        user = resolve_accessible_user(absentee.roll_no, current_user, allow_section_scope=True)
+        user_id = user["id"]
 
         existing = supabase.table("attendance_records")\
             .select("*")\
@@ -111,7 +111,8 @@ def mark_absentees(payload: MarkAbsenteesRequest):
     return {"status": "done"}
 
 @router.post("/upload-classlist")
-async def upload_classlist(file: UploadFile = File(...)):
+async def upload_classlist(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"cr", "faculty", "admin"})
     content = await file.read()
     decoded = content.decode("utf-8")
     reader = csv.DictReader(io.StringIO(decoded))
@@ -121,6 +122,8 @@ async def upload_classlist(file: UploadFile = File(...)):
         roll_no = row.get("roll_no", "").strip()
         section = row.get("section", "").strip()
         if roll_no and section:
+            ensure_section_access(current_user, section)
+            resolve_accessible_user(roll_no, current_user, allow_section_scope=True)
             supabase.table("users")\
                 .update({"section": section})\
                 .eq("roll_no", roll_no)\
@@ -134,7 +137,9 @@ class SaveSectionTimetableRequest(BaseModel):
     slots: List[SectionTimetableSlot]
 
 @router.post("/timetable/save")
-def save_section_timetable(payload: SaveSectionTimetableRequest):
+def save_section_timetable(payload: SaveSectionTimetableRequest, current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"cr", "faculty", "admin"})
+    ensure_section_access(current_user, payload.section)
     # Delete old timetable for this section
     supabase.table("section_timetable").delete().eq("section", payload.section).execute()
 
@@ -157,7 +162,9 @@ def save_section_timetable(payload: SaveSectionTimetableRequest):
     return {"status": "saved", "count": len(rows)}
 
 @router.get("/timetable/section/{section}")
-def get_section_timetable(section: str):
+def get_section_timetable(section: str, current_user: dict = Depends(get_current_user)):
+    ensure_role(current_user, {"cr", "faculty", "admin"})
+    ensure_section_access(current_user, section)
     slots = supabase.table("section_timetable")\
         .select("*")\
         .eq("section", section)\

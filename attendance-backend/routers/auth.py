@@ -5,6 +5,8 @@ import os
 from dotenv import load_dotenv
 from database import supabase
 from pydantic import BaseModel
+from fastapi import Depends
+from services.authz import create_access_token, get_current_user
 
 load_dotenv()
 
@@ -79,33 +81,37 @@ async def callback(code: str, state: str = "student"):
     # Use the role selected on login page
     selected_role = state
 
+    db_user = supabase.table("users").select("id, role").eq("roll_no", roll_no).execute()
+    actual_role = db_user.data[0]["role"] if db_user.data else "student"
+    token = create_access_token(roll_no=roll_no, role=actual_role, dauth_id=dauth_id)
+
     if selected_role == "cr":
         # Check if already verified CR
-        db_role = supabase.table("users").select("role").eq("roll_no", roll_no).execute()
-        actual_role = db_role.data[0]["role"] if db_role.data else "student"
-
         if actual_role == "cr":
             # Already a verified CR — go straight to CR dashboard
             return RedirectResponse(
-                f"https://nittendance.vercel.app/cr?roll={roll_no}&name={name}&batch={batch}"
+                f"https://nittendance.vercel.app/cr?roll={roll_no}&name={name}&batch={batch}&token={token}"
             )
         else:
             # Not yet verified — go to passkey page
             return RedirectResponse(
-                f"https://nittendance.vercel.app/cr-verify?roll={roll_no}&name={name}&batch={batch}"
+                f"https://nittendance.vercel.app/cr-verify?roll={roll_no}&name={name}&batch={batch}&token={token}"
             )
     else:
         # Student flow — always go to student dashboard
         return RedirectResponse(
-            f"https://nittendance.vercel.app/student?roll={roll_no}&name={name}&batch={batch}"
+            f"https://nittendance.vercel.app/student?roll={roll_no}&name={name}&batch={batch}&token={token}"
         )
 @router.post("/verify-cr")
-def verify_cr(payload: PasskeyRequest):
+def verify_cr(payload: PasskeyRequest, current_user: dict = Depends(get_current_user)):
+    if payload.roll_no != current_user.get("roll_no"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
     result = supabase.table("cr_passkeys").select("*").eq("passkey", payload.passkey).execute()
     
     if not result.data:
         raise HTTPException(status_code=401, detail="Invalid passkey")
     
-    supabase.table("users").update({"role": "cr"}).eq("roll_no", payload.roll_no).execute()
+    supabase.table("users").update({"role": "cr"}).eq("id", current_user["id"]).execute()
     
     return {"status": "verified", "role": "cr"}
